@@ -1,0 +1,67 @@
+name: build-libLLVM-19.1-aarch64
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/build.yml']
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 300
+    steps:
+      - name: Toolchain
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq cmake ninja-build build-essential python3 xz-utils
+          cmake --version | head -1; ninja --version
+
+      - name: Fetch LLVM 19.1.7 source
+        run: |
+          curl -sSL -o llvm.src.tar.xz https://github.com/llvm/llvm-project/releases/download/llvmorg-19.1.7/llvm-19.1.7.src.tar.xz
+          ls -lh llvm.src.tar.xz
+          tar -xf llvm.src.tar.xz
+
+      - name: Configure
+        run: |
+          cmake -S llvm-19.1.7.src -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/opt/llvm19 \
+            -DLLVM_TARGETS_TO_BUILD=AArch64 \
+            -DLLVM_BUILD_LLVM_DYLIB=ON \
+            -DLLVM_LINK_LLVM_DYLIB=ON \
+            -DLLVM_ENABLE_ABI_BREAKING_CHECKS=OFF \
+            -DLLVM_ENABLE_ASSERTIONS=OFF \
+            -DLLVM_ENABLE_LIBXML2=OFF \
+            -DLLVM_ENABLE_ZLIB=OFF \
+            -DLLVM_ENABLE_ZSTD=OFF \
+            -DLLVM_ENABLE_TERMINFO=OFF \
+            -DLLVM_INCLUDE_TESTS=OFF -DLLVM_INCLUDE_EXAMPLES=OFF \
+            -DLLVM_INCLUDE_DOCS=OFF -DLLVM_INCLUDE_BENCHMARKS=OFF \
+            -DLLVM_BUILD_TOOLS=OFF -DLLVM_BUILD_UTILS=OFF \
+            -DLLVM_BUILD_EXAMPLES=OFF
+
+      - name: Build libLLVM
+        run: |
+          ninja -C build LLVM
+          ls -lh build/lib/libLLVM.so*
+
+      - name: Package
+        run: |
+          mkdir -p out/usr/lib/aarch64-linux-gnu out/doc
+          cp build/lib/libLLVM.so.19.1 out/usr/lib/aarch64-linux-gnu/
+          cd out/usr/lib/aarch64-linux-gnu
+          ln -sf libLLVM.so.19.1 libLLVM-19.so.1
+          ln -sf libLLVM.so.19.1 libLLVM.so
+          cd -
+          ( cd out && tar -czf ../../libLLVM-19.1.7-aarch64.tar.gz usr )
+          mv libLLVM-19.1.7-aarch64.tar.gz out/ 2>/dev/null || true
+          ls -lh out/
+          sha256sum out/usr/lib/aarch64-linux-gnu/libLLVM.so.19.1 | tee out/SHA256SUMS
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: libLLVM-19.1.7-aarch64
+          path: out/
+          retention-days: 7
