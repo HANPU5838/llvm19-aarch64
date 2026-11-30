@@ -17,15 +17,14 @@ jobs:
           sudo apt-get install -y -qq cmake ninja-build build-essential python3 xz-utils
           cmake --version | head -1; ninja --version
 
-      - name: Fetch LLVM 19.1.7 source
+      - name: Fetch LLVM 19.1.7 source (monorepo, shallow)
         run: |
-          curl -sSL -o llvm.src.tar.xz https://github.com/llvm/llvm-project/releases/download/llvmorg-19.1.7/llvm-19.1.7.src.tar.xz
-          ls -lh llvm.src.tar.xz
-          tar -xf llvm.src.tar.xz
+          git clone --depth 1 --branch llvmorg-19.1.7 https://github.com/llvm/llvm-project.git llvm-src
+          ls llvm-src | head
 
       - name: Configure
         run: |
-          cmake -S llvm-19.1.7.src -B build -G Ninja \
+          cmake -S llvm-src/llvm -B build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX=/opt/llvm19 \
             -DLLVM_TARGETS_TO_BUILD=AArch64 \
